@@ -13,6 +13,7 @@ Bộ công cụ PDF dùng nội bộ cho team. Mọi thao tác chạy ngay trong
   - Vẽ tay, hình chữ nhật, elip, đường thẳng, mũi tên, tô sáng, hộp che
   - Hoàn tác, làm lại, sắp lớp trước/sau, phóng to/thu nhỏ, ảnh thu nhỏ các trang
 - **Tách chữ ký**: xóa nền giấy khỏi ảnh chụp hoặc bản scan chữ ký (kể cả ảnh chụp sáng tối không đều), khoanh vùng, chọn màu mực, xuất PNG trong suốt. Chữ ký được lưu trong trình duyệt để dùng ngay ở nút Chữ ký của trình chỉnh sửa.
+- **Tách mộc đỏ**: lấy riêng con dấu màu đỏ khỏi ảnh hoặc PDF, bỏ nền giấy, chữ đen và chữ ký xanh đè lên; xuất PNG trong suốt và lưu để đóng mộc trong trình chỉnh sửa.
 - **Đóng dấu chìm**: chữ mờ trên mọi trang, có xem trước.
 - **Đánh số trang**: chọn kiểu ghi, vị trí, bỏ qua trang bìa.
 - **PDF sang JPG** và **Ảnh sang PDF**.

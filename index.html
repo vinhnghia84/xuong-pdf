@@ -412,6 +412,7 @@ const TI={gop:'<path d="M3 5h5v14H3zM16 5h5v14h-5M9 12h5M12 9.5l2.5 2.5-2.5 2.5"
  'dong-dau':'<path d="M9 4h6l-1 6h4l1 5H5l1-5h4z"/><path d="M5 19h14"/>','so-trang':'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10 17h4M12 8v6M10.5 9.5L12 8"/>',
  'pdf-anh':'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>','anh-pdf':'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 16l3-3 2 2 3-3"/><circle cx="10" cy="8.5" r="1.5"/>',
  'tach-chu-ky':'<path d="M3 20h18"/><path d="M4 16c2-6 4-9 6-9s-1 7 1 7 2-3 4-3 2 2 3 2"/><path d="M18 4l2 2M20 4l-2 2"/>',
+ 'tach-moc-do':'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5l.8 1.7 1.8.2-1.3 1.2.4 1.8-1.7-.9-1.7.9.4-1.8-1.3-1.2 1.8-.2z"/>',
  nen:'<path d="M4 4l5 5M9 5v4H5M20 4l-5 5M15 5v4h4M4 20l5-5M9 19v-4H5M20 20l-5-5M15 19v-4h4"/>'};
 const icon=(id,s)=>`<span class="ti${s?' s':''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${TI[id]}</svg></span>`;
 const TOOLS=[
@@ -423,6 +424,7 @@ const TOOLS=[
  {id:'anh-pdf',g:'conv',name:'Ảnh sang PDF',h:'Chuyển ảnh sang PDF',d:'Gom ảnh chụp, ảnh scan thành một file PDF gọn gàng.',go:'Tạo PDF',done:'Đã tạo PDF xong!',multi:1,img:1},
  {id:'chinh-sua',g:'edit',name:'Chỉnh sửa PDF',h:'Chỉnh sửa PDF',d:'Sửa chữ có sẵn, thêm chữ, ảnh, chữ ký, vẽ tay và hình ngay trên trang.',go:'',done:'',full:1},
  {id:'tach-chu-ky',g:'edit',name:'Tách chữ ký',h:'Tách chữ ký',d:'Xóa nền giấy khỏi ảnh chụp hoặc bản scan chữ ký, ra ảnh PNG trong suốt để ký văn bản.',go:'Tách chữ ký',done:'Đã tách chữ ký!',any:1},
+ {id:'tach-moc-do',g:'edit',name:'Tách mộc đỏ',h:'Tách mộc đỏ',d:'Lấy riêng con dấu đỏ khỏi ảnh hoặc PDF, bỏ nền giấy và chữ đè lên, ra PNG trong suốt.',go:'Tách mộc đỏ',done:'Đã tách mộc!',any:1},
  {id:'dong-dau',g:'edit',name:'Đóng dấu chìm',h:'Đóng dấu chìm',d:'In chữ mờ như “BẢN NỘI BỘ” lên mọi trang của file.',go:'Đóng dấu',done:'Đã đóng dấu xong!'},
  {id:'so-trang',g:'edit',name:'Đánh số trang',h:'Đánh số trang',d:'Thêm số trang ở chân hoặc đầu trang, chọn kiểu và vị trí.',go:'Đánh số trang',done:'Đã đánh số xong!'},
 ];
@@ -592,10 +594,10 @@ T['so-trang']=c=>{let F,doc,pv;const M=24;
     close(){kill(doc)}}};
 
 /* ---------- signature extraction ---------- */
-const SIGKEY='xpdf-chu-ky';
-function sigList(){try{return JSON.parse(localStorage.getItem(SIGKEY)||'[]')}catch(_){return[]}}
-function sigStore(l){try{localStorage.setItem(SIGKEY,JSON.stringify(l.slice(0,8)));return true}catch(_){return false}}
-T['tach-chu-ky']=c=>{let src=null,F=null,doc=null,sel=null,drag=null,tm=null;
+const SIGKEY='xpdf-chu-ky',MOCKEY='xpdf-moc-do';
+function sigList(key=SIGKEY){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(_){return[]}}
+function sigStore(l,key=SIGKEY){try{localStorage.setItem(key,JSON.stringify(l.slice(0,8)));return true}catch(_){return false}}
+const sigTool=mode=>c=>{const ST=mode==='stamp',KEY=ST?MOCKEY:SIGKEY;let src=null,F=null,doc=null,sel=null,drag=null,tm=null;
   const opts=()=>({th:+$('#kTh').value,ink:document.querySelector('input[name=kInk]:checked').value,trim:$('#kTrim').checked});
   function otsu(h,N){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=-1,t=200;
     for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;t=i}}return t}
@@ -608,11 +610,15 @@ T['tach-chu-ky']=c=>{let src=null,F=null,doc=null,sel=null,drag=null,tm=null;
     return bx.getImageData(0,0,w,h).data}
   function extract(maxSide){const r=sel||{x:0,y:0,w:src.width,h:src.height},s=maxSide?Math.min(1,maxSide/Math.max(r.w,r.h)):1,w=Math.max(1,Math.round(r.w*s)),h=Math.max(1,Math.round(r.h*s));
     const a=document.createElement('canvas');a.width=w;a.height=h;const x=a.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(src,r.x,r.y,r.w,r.h,0,0,w,h);
-    const im=x.getImageData(0,0,w,h),d=im.data,bg=paper(a,w,h),o=opts(),N=new Float32Array(w*h),hist=new Array(256).fill(0);
-    for(let p=0,i=0;p<N.length;p++,i+=4){const l=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000,b=Math.max(40,bg[i]),v=Math.min(255,l*255/b);N[p]=v;hist[v|0]++}
-    const T=clamp(otsu(hist,N.length)+o.th,20,245),soft=26,ink=o.ink==='black'?[17,17,17]:o.ink==='blue'?[11,63,191]:null;let x0=w,y0=h,x1=-1,y1=-1;
+    const im=x.getImageData(0,0,w,h),d=im.data,bg=ST?null:paper(a,w,h),o=opts(),N=new Float32Array(w*h),hist=new Array(256).fill(0);
+    let T,soft;
+    if(ST){/* stamp: how much redder than green and blue each pixel is */
+      for(let p=0,i=0;p<N.length;p++,i+=4){const r=d[i],g=d[i+1],b=d[i+2];N[p]=r<70?0:r-Math.max(g,b)}T=clamp(42-o.th*.5,8,160);soft=-30}
+    else{for(let p=0,i=0;p<N.length;p++,i+=4){const l=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000,b=Math.max(40,bg[i]),v=Math.min(255,l*255/b);N[p]=v;hist[v|0]++}
+      T=clamp(otsu(hist,N.length)+o.th,20,245);soft=26}
+    const ink=o.ink==='black'?[17,17,17]:o.ink==='blue'?[11,63,191]:o.ink==='red'?[214,24,32]:null;let x0=w,y0=h,x1=-1,y1=-1;
     for(let p=0,i=0;p<N.length;p++,i+=4){const al=clamp((T-N[p])/soft,0,1);
-      if(al>0){if(ink){d[i]=ink[0];d[i+1]=ink[1];d[i+2]=ink[2]}else{d[i]*=.8;d[i+1]*=.8;d[i+2]*=.8}if(al>.35){const px=p%w,py=(p/w)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+      if(al>0){if(ink){d[i]=ink[0];d[i+1]=ink[1];d[i+2]=ink[2]}else if(ST){d[i+1]*=.75;d[i+2]*=.75}else{d[i]*=.8;d[i+1]*=.8;d[i+2]*=.8}if(al>.35){const px=p%w,py=(p/w)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
       d[i+3]=Math.round(al*255)}
     x.putImageData(im,0,0);if(x1<0)return{c:a,empty:true};if(!o.trim)return{c:a,empty:false};
     const pad=Math.round(10*s)+2,X=Math.max(0,x0-pad),Y=Math.max(0,y0-pad),W=Math.min(w,x1+pad+1)-X,H=Math.min(h,y1+pad+1)-Y;
@@ -633,22 +639,23 @@ T['tach-chu-ky']=c=>{let src=null,F=null,doc=null,sel=null,drag=null,tm=null;
     addEventListener('resize',showSel)}
   return{async add(fs){const f=fs[0];F=f;kill(doc);doc=null;
       if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){doc=await pdfDoc(await readBytes(f))}else src=await fileCanvas(f,3500);
-      c.main.innerHTML=`<div style="text-align:center"><div class="kst" id="kst"><canvas id="ksrc" aria-label="Ảnh gốc, kéo để khoanh vùng chữ ký"></canvas><div class="ksel" id="ksel" hidden></div></div>
-        <p class="lead" style="margin-top:14px">Kéo chuột trên ảnh để khoanh vùng quanh chữ ký, giúp tách sạch hơn. Không khoanh thì lấy cả ảnh.</p></div>`;
-      c.side.innerHTML=`${doc&&doc.numPages>1?`<label class="fld">Trang có chữ ký<select id="kPg">${Array.from({length:doc.numPages},(_,i)=>`<option value="${i+1}">Trang ${i+1}</option>`).join('')}</select></label>`:''}
-        <div class="fld">Xem trước<div class="kprev"><canvas id="kout"></canvas><span id="kEmpty" hidden>Chưa thấy nét chữ ký. Kéo thanh dưới sang phải hoặc khoanh vùng lại.</span></div></div>
-        <label class="fld">Độ đậm nét<input type="range" id="kTh" min="-70" max="70" value="0"><span class="krg"><span>Bớt nhiễu</span><span>Giữ nét mảnh</span></span></label>
-        <div class="fld">Màu chữ ký<div class="kink"><label><input type="radio" name="kInk" value="orig" checked>Giữ màu gốc</label><label><input type="radio" name="kInk" value="blue">Mực xanh</label><label><input type="radio" name="kInk" value="black">Mực đen</label></div></div>
-        <label class="tick"><input type="checkbox" id="kTrim" checked>Tự cắt sát quanh chữ ký</label>
-        <label class="tick"><input type="checkbox" id="kSave" checked>Lưu để dùng khi ký trong Chỉnh sửa PDF</label>
+      c.main.innerHTML=`<div style="text-align:center"><div class="kst" id="kst"><canvas id="ksrc" aria-label="Ảnh gốc, kéo để khoanh vùng"></canvas><div class="ksel" id="ksel" hidden></div></div>
+        <p class="lead" style="margin-top:14px">Kéo chuột trên ảnh để khoanh vùng quanh ${ST?'con mộc':'chữ ký'}, giúp tách sạch hơn. Không khoanh thì lấy cả ảnh.</p></div>`;
+      c.side.innerHTML=`${doc&&doc.numPages>1?`<label class="fld">Trang có ${ST?'mộc':'chữ ký'}<select id="kPg">${Array.from({length:doc.numPages},(_,i)=>`<option value="${i+1}">Trang ${i+1}</option>`).join('')}</select></label>`:''}
+        <div class="fld">Xem trước<div class="kprev"><canvas id="kout"></canvas><span id="kEmpty" hidden>Chưa thấy ${ST?'mộc đỏ':'nét chữ ký'}. Kéo thanh dưới sang phải hoặc khoanh vùng lại.</span></div></div>
+        <label class="fld">Độ đậm nét<input type="range" id="kTh" min="-70" max="70" value="0"><span class="krg"><span>Bớt nhiễu</span><span>${ST?'Giữ nét mờ':'Giữ nét mảnh'}</span></span></label>
+        <div class="fld">Màu ${ST?'mộc':'chữ ký'}<div class="kink"><label><input type="radio" name="kInk" value="orig" checked>Giữ màu gốc</label>${ST?'<label><input type="radio" name="kInk" value="red">Đỏ tươi</label>':'<label><input type="radio" name="kInk" value="blue">Mực xanh</label><label><input type="radio" name="kInk" value="black">Mực đen</label>'}</div></div>
+        <label class="tick"><input type="checkbox" id="kTrim" checked>Tự cắt sát quanh ${ST?'mộc':'chữ ký'}</label>
+        <label class="tick"><input type="checkbox" id="kSave" checked>${ST?'Lưu để đóng mộc trong Chỉnh sửa PDF':'Lưu để dùng khi ký trong Chỉnh sửa PDF'}</label>
         <button class="ghost" id="kAll" style="margin-top:8px">Bỏ khoanh vùng</button>`;
       bind();if(doc)await loadPage(1);else stage()},
-    async run(){const r=extract(0);if(r.empty)throw new Error('Không tìm thấy nét chữ ký. Hãy kéo thanh “Độ đậm nét” sang phải hoặc khoanh vùng lại.');
+    async run(){const r=extract(0);if(r.empty)throw new Error(ST?'Không tìm thấy mộc đỏ. Hãy kéo thanh “Độ đậm nét” sang phải hoặc khoanh vùng lại.':'Không tìm thấy nét chữ ký. Hãy kéo thanh “Độ đậm nét” sang phải hoặc khoanh vùng lại.');
       const blob=await toBlob(r.c,'image/png');let note='Nền đã được xóa, ảnh PNG trong suốt dán được lên Word, PDF, email.';
       if($('#kSave').checked){const s=Math.min(1,900/Math.max(r.c.width,r.c.height)),t=document.createElement('canvas');t.width=Math.round(r.c.width*s);t.height=Math.round(r.c.height*s);t.getContext('2d').drawImage(r.c,0,0,t.width,t.height);
-        const ok=sigStore([t.toDataURL('image/png'),...sigList()]);note+=ok?' Đã lưu: lần sau bấm “Chữ ký” trong Chỉnh sửa PDF là thấy.':' Trình duyệt này không cho lưu nên chưa lưu được chữ ký.'}
-      return Object.assign([{name:base(F.name)+'_chu-ky.png',blob}],{note})},
+        const ok=sigStore([t.toDataURL('image/png'),...sigList(KEY)],KEY);note+=ok?' Đã lưu: lần sau bấm “Chữ ký” trong Chỉnh sửa PDF là thấy.':' Trình duyệt này không cho lưu nên chưa lưu được.'}
+      return Object.assign([{name:base(F.name)+(ST?'_moc-do.png':'_chu-ky.png'),blob}],{note})},
     close(){kill(doc);removeEventListener('resize',showSel)}}};
+T['tach-chu-ky']=sigTool('sign');T['tach-moc-do']=sigTool('stamp');
 
 T['chinh-sua']=c=>{
 const FONTS=['Be Vietnam Pro','Roboto','Noto Serif','Dancing Script','Arial','Times New Roman'];
@@ -917,9 +924,11 @@ function dialog(title,body,btns){return new Promise(res=>{const m=document.creat
 /* ---------- signature pad ---------- */
 let sigCb=null;const pad=$('#pad'),px=pad.getContext('2d');let drawing=false,inked=false;
 function openSig(cb){sigCb=cb;px.clearRect(0,0,pad.width,pad.height);inked=false;drawSaved();$('#sig').hidden=false}
-function drawSaved(){const box=$('#sigSaved'),L=sigList();box.hidden=!L.length;box.innerHTML=L.length?`<span class="sgl">Chữ ký đã lưu, bấm để dùng:</span>`+L.map((u,i)=>`<span class="sgi"><button data-u="${i}" aria-label="Dùng chữ ký đã lưu ${i+1}"><img src="${u.replace(/"/g,'')}" alt=""></button><button class="sgx" data-x="${i}" aria-label="Xóa chữ ký đã lưu ${i+1}">×</button></span>`).join(''):''}
-$('#sigSaved').onclick=async e=>{const x=e.target.closest('[data-x]');if(x){const L=sigList();L.splice(+x.dataset.x,1);sigStore(L);drawSaved();return}
-  const b=e.target.closest('[data-u]');if(!b)return;const u=sigList()[+b.dataset.u];if(!u||!/^data:image\/png;base64,/.test(u))return;const im=await loadImg(u);$('#sig').hidden=true;if(sigCb)sigCb(u,im.naturalWidth/im.naturalHeight)};
+function drawSaved(){const box=$('#sigSaved'),A=sigList(SIGKEY),B=sigList(MOCKEY);box.hidden=!A.length&&!B.length;
+  const row=(L,key,lab)=>L.length?`<span class="sgl">${lab}</span>`+L.map((u,i)=>`<span class="sgi"><button data-k="${key}" data-u="${i}" aria-label="Dùng mục đã lưu ${i+1}"><img src="${u.replace(/"/g,'')}" alt=""></button><button class="sgx" data-k="${key}" data-x="${i}" aria-label="Xóa mục đã lưu ${i+1}">×</button></span>`).join(''):'';
+  box.innerHTML=row(A,SIGKEY,'Chữ ký đã lưu, bấm để dùng:')+row(B,MOCKEY,'Mộc đỏ đã lưu, bấm để đóng:')}
+$('#sigSaved').onclick=async e=>{const x=e.target.closest('[data-x]');if(x){const K=x.dataset.k,L=sigList(K);L.splice(+x.dataset.x,1);sigStore(L,K);drawSaved();return}
+  const b=e.target.closest('[data-u]');if(!b)return;const u=sigList(b.dataset.k)[+b.dataset.u];if(!u||!/^data:image\/png;base64,/.test(u))return;const im=await loadImg(u);$('#sig').hidden=true;if(sigCb)sigCb(u,im.naturalWidth/im.naturalHeight)};
 const pp=e=>{const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height]};
 pad.onpointerdown=e=>{drawing=true;pad.setPointerCapture(e.pointerId);px.lineWidth=6;px.lineCap=px.lineJoin='round';px.strokeStyle=document.querySelector('input[name=ink]:checked').value;px.beginPath();px.moveTo(...pp(e))};
 pad.onpointermove=e=>{if(!drawing)return;px.lineTo(...pp(e));px.stroke();inked=true};
@@ -968,7 +977,7 @@ function open(id){
   $('#home').hidden=true;$('#tool').hidden=false;document.title=t.name+' · Xưởng PDF';
   document.documentElement.style.setProperty('--c',`var(${G[t.g][1]})`);
   $('#tTitle').textContent=t.h;$('#tDesc').textContent=t.d;$('#sTitle').textContent=t.name;$('#serr').textContent='';
-  $('#pickT').textContent=t.any?'Chọn ảnh hoặc PDF':t.img?'Chọn ảnh':t.multi?'Chọn các file PDF':'Chọn file PDF';$('#pickS').textContent=t.any?'hoặc kéo thả ảnh chụp, bản scan chữ ký vào đây':t.img?'hoặc kéo thả ảnh vào đây':'hoặc kéo thả file PDF vào đây';
+  $('#pickT').textContent=t.any?'Chọn ảnh hoặc PDF':t.img?'Chọn ảnh':t.multi?'Chọn các file PDF':'Chọn file PDF';$('#pickS').textContent=t.any?`hoặc kéo thả ảnh chụp, bản scan có ${t.id==='tach-moc-do'?'mộc đỏ':'chữ ký'} vào đây`:t.img?'hoặc kéo thả ảnh vào đây':'hoặc kéo thả file PDF vào đây';
   const acc=t.any?'image/*,application/pdf,.pdf':t.img?'image/*':'application/pdf,.pdf';
   for(const s of ['#fin','#fin2']){const f=$(s);f.value='';f.accept=acc;f.multiple=!!t.multi;f.onchange=()=>{const fl=[...f.files];f.value='';take(fl)}}
   $('#addf').hidden=!t.multi;$('#addN').textContent='';$('#addN').hidden=true;
